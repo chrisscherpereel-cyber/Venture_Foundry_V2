@@ -1,6 +1,6 @@
 # Venture Foundry — Development Handoff
 
-_Last updated: 2026-12-07 · `main` = Stage 1, review fixes, Stage 2, roster editing, and Work Review + summary reports (`327b1f8`). **Coaching guidance + navigation are on `dev/coaching-navigation` — NOT merged.**_
+_Last updated: 2026-12-07 · `main` = Stage 1, review fixes, Stage 2, roster editing, Work Review + summary reports, and coaching guidance + navigation._
 
 Planning documents (Claude Docs, in the "New Venture Foundry" project):
 - *Venture Foundry V2 — Audit and Development Plan* (audit, backlog B1–B20)
@@ -174,7 +174,7 @@ Request: let the instructor review prior and current work in an organized way, a
 - **Local Postgres 16:** 142 passed, 2 skipped (SQLite-only).
 - Also checked in a real Streamlit server + Chrome (Work Review modes, canvas compare, Team Report, the HTML report). Not run against Neon.
 
-## Coaching guidance + navigation (2026-12-07, branch `dev/coaching-navigation`)
+## Coaching guidance + navigation (2026-12-07, merged to `main`)
 
 Request: add recommended instructor guidance (points to discuss) that gives constructive feedback, and make the app easier to navigate for students, teams and the instructor ("easy to get lost and not know what to do next").
 
