@@ -1,6 +1,6 @@
 # Venture Foundry — Development Handoff
 
-_Last updated: 2026-12-07 · `main` = Stage 1, review fixes, Stage 2 and roster editing (`f0ec0a1`). **Work Review + summary reports are on `dev/work-review` — NOT merged.**_
+_Last updated: 2026-12-07 · `main` = Stage 1, review fixes, Stage 2, roster editing, and Work Review + summary reports (`ae6ebfc`)._
 
 Planning documents (Claude Docs, in the "New Venture Foundry" project):
 - *Venture Foundry V2 — Audit and Development Plan* (audit, backlog B1–B20)
@@ -152,7 +152,7 @@ Tests added: `tests/test_review_fixes.py` (12). Load-test tool: `tools/load_test
 - Members editor: `logic.game_members`, `logic.save_game_members` (validates; returns added/moved/removed) → `db.set_game_rosters` (one locked transaction; rejects teams from another game). Rosters remain `teams.roster` JSON — no schema change to teams.
 - Tests: `tests/test_roster.py` (11). Suite: 129 passed SQLite; 127 passed + 2 skipped on Postgres 16.
 
-## Work Review + summary reports (2026-12-07, branch `dev/work-review`)
+## Work Review + summary reports (2026-12-07, merged to `main` as `ae6ebfc`)
 
 Request: let the instructor review prior and current work in an organized way, and have the Foundry generate a well-organized summary report of substantial work for the team and for the instructor.
 
@@ -165,7 +165,7 @@ Request: let the instructor review prior and current work in an organized way, a
 | Report content | Header; at a glance; key learning (settled assumptions, experiments with results, strongest accepted evidence, pivots); the business model now (latest canvases); round by round (newest first, substantial only, ≤ 8 per kind); then **team:** open risks / next steps, or **instructor:** round scores with strands/R-levels/adjustments, evidence review status counts, journal participation grid, AI use, points to discuss (uncommitted rounds, near-duplicates, outcome overrides, instructor status overrides, untested high-importance assumptions, stale designed tests, pending review, all-supporting evidence). | `report.build_report`, `to_markdown/to_html/to_text`, `cohort_zip` |
 | Privacy | The team version never includes teammates' journal text — only who wrote a substantive entry. User text is HTML-escaped in the HTML report and in the page's markup. | tests |
 
-**No schema change, no writes** except "Send to the team's Inbox" (one `messages` row). Rollback = redeploy `main`.
+**No schema change, no writes** except "Send to the team's Inbox" (one `messages` row). Rollback = redeploy `f0ec0a1`.
 
 **Performance note:** a report reads the team's lists once per render (run-memoized) and calls `round_score` per round — frozen rows for ended rounds (lazily backfilled the first time, as elsewhere), a live computation for the current round. "One round, all teams" and the zip build every team's items, so they scale with the section; the zip is built only on a button press.
 
