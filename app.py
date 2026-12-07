@@ -24,6 +24,7 @@ import logic
 import branding
 import views_student as vs
 import views_instructor as vi
+import views_review as vr
 
 # Browser-tab favicon: the Molten V logo (falls back to an emoji if unavailable).
 _ICON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "favicon.png")
@@ -217,6 +218,7 @@ STUDENT_PAGES = {
     "Market Events": vs.market_events,
     "Pivot Petition": vs.pivots,
     "My Venture": vs.my_venture,
+    "Team Report": vr.team_report,
     "Leaderboard": vs.leaderboard,
     "Demo Day": vs.demo_day,
     "AI Assist Log": vs.ai_assist,
@@ -231,7 +233,7 @@ STUDENT_NAV_GROUPS = {
     "🏗️ Build your venture": ["Founder & Opportunity", "Founder & Team", "Canvases",
                               "VP Auction", "Assumption Map", "Experiment Marketplace",
                               "Evidence Ledger", "Market Events", "Pivot Petition"],
-    "📈 Track & finish": ["My Venture", "Leaderboard", "Demo Day"],
+    "📈 Track & finish": ["My Venture", "Team Report", "Leaderboard", "Demo Day"],
 }
 STUDENT_NAV_UTILITY = ["AI Assist Log"]
 
@@ -447,6 +449,7 @@ INSTRUCTOR_PAGES = {
     "Dashboard Scoring": vi.scoring,
     "Round Scores": vi.round_scores,
     "Evidence Review": vi.evidence_review,
+    "Work Review": vr.work_review,
     "Gradebook": vi.gradebook_page,
     "Misconception Radar": vi.misconception_radar,
     "Demo Day": vi.demo_day_admin,
@@ -456,7 +459,8 @@ INSTRUCTOR_PAGES = {
 # Grouped navigation so a first-time director isn't faced with 14 flat pages.
 INSTRUCTOR_NAV_GROUPS = {
     "⚙️ Set up (once)": ["Games", "Team Setup", "Schedule & Timing"],
-    "▶️ Run each round": ["Round Control", "Evidence Review", "Round Scores", "Gradebook",
+    "▶️ Run each round": ["Round Control", "Evidence Review", "Work Review", "Round Scores",
+                         "Gradebook",
                          "Auto-Director", "Backup & Restore"],
     "📊 See how it's going": ["Cohort Overview", "Misconception Radar", "Demo Day"],
 }

@@ -22,12 +22,12 @@ AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
 STUDENT_PAGES = ["Round Briefing", "Inbox", "Concept Check", "Decision Journal",
                  "Founder & Opportunity", "Founder & Team", "Canvases", "VP Auction",
                  "Assumption Map", "Experiment Marketplace", "Evidence Ledger",
-                 "Market Events", "Pivot Petition", "My Venture", "Leaderboard",
+                 "Market Events", "Pivot Petition", "My Venture", "Team Report", "Leaderboard",
                  "Demo Day", "AI Assist Log"]
 DIRECTOR_PAGES = ["🏠 Start here", "Games", "Cohort Overview", "Auto-Director", "Team Setup",
                   "Schedule & Timing", "Round Control", "Resources", "Market Events",
                   "VP Auction", "Pivot Committee", "Dashboard Scoring", "Round Scores",
-                  "Evidence Review", "Gradebook", "Misconception Radar", "Demo Day",
+                  "Evidence Review", "Work Review", "Gradebook", "Misconception Radar", "Demo Day",
                   "Backup & Restore"]
 
 
