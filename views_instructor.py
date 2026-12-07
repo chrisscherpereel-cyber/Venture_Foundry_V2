@@ -323,6 +323,11 @@ def director_home():
     if nxt:
         st.caption(f"⏱️ Next automatic advance: Round {nxt[0]} at {nxt[1]}.")
 
+    # ---- What needs you now (prioritized, one click to the right page) -------
+    import views_review
+    st.divider()
+    views_review.director_todo_panel()
+
     # ---- The main action: advance -------------------------------------------
     st.divider()
     st.markdown("### ▶️ Advance the cohort")
@@ -367,8 +372,9 @@ def director_home():
     g4, g5, g6 = st.columns(3)
     g4.button("🏁 Score & feedback", key="jsc", on_click=_goto_page, args=("Round Scores",),
               help="Automated 0–100 grades; send each team its breakdown.")
-    g5.button("📊 Cohort Overview", key="jco", on_click=_goto_page, args=("Cohort Overview",),
-              help="How every team is doing at a glance.")
+    g5.button("🧭 Coach teams", key="jco", on_click=_goto_page, args=("Work Review",),
+              help="Who needs attention, constructive feedback drafts, and every team's work "
+                   "by round.")
     g6.button("🎤 Demo Day", key="jdd", on_click=_goto_page, args=("Demo Day",),
               help="Open the finale and set the investing rules.")
 

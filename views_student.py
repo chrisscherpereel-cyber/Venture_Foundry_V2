@@ -540,6 +540,18 @@ def _commitment_panel(team, cur, all_items, done_n, complete):
 # --------------------------------------------------------------------------- #
 # Round Briefing — the week's learning objectives and simulation task
 # --------------------------------------------------------------------------- #
+def _student_pages():
+    """Names of the student pages (from the app's registry when available)."""
+    import sys
+    mod = sys.modules.get("__main__")
+    pages = getattr(mod, "STUDENT_PAGES", None)
+    return set(pages) if pages else {
+        "Round Briefing", "Inbox", "Concept Check", "Decision Journal", "Founder & Opportunity",
+        "Founder & Team", "Canvases", "VP Auction", "Assumption Map", "Experiment Marketplace",
+        "Evidence Ledger", "Market Events", "Pivot Petition", "My Venture", "Team Report",
+        "Leaderboard", "Demo Day", "AI Assist Log"}
+
+
 def round_briefing(team):
     cur = db.current_round()
     topics = logic.topics_for_round(cur)
@@ -554,7 +566,7 @@ def round_briefing(team):
     rc1, rc2 = st.columns([4, 1])
     with rc1:
         if nxt:
-            where = f" → **{nxt['tool']}**" if nxt.get("tool") else ""
+            where = f" → <b>{nxt['tool']}</b>" if nxt.get("tool") else ""
             tag = "⏪ Finish first: " if nxt.get("carried") else "👉 Your next step: "
             st.markdown(
                 f"<div style='background:rgba(79,70,229,.08);border:1px solid rgba(79,70,229,.35);"
@@ -567,6 +579,11 @@ def round_briefing(team):
             _celebrate(f"roundcomplete_{team['id']}_{cur}")
     with rc2:
         st.markdown(_progress_ring(done_n, total_n, 74), unsafe_allow_html=True)
+
+    # ---- The whole round as a path + the instructor's latest feedback ---------
+    import views_review
+    views_review.student_feedback_card(team)
+    views_review.student_path_panel(team, _student_pages())
 
     # ---- Narrative arc: chapter banner + the investor's voice ---------------
     _pidx, _pname, _pemoji, _ptheme = logic.story_phase(cur)
@@ -629,25 +646,15 @@ def round_briefing(team):
     all_items = cl["decisions"] + cl["questions"] + cl["carried"]
     done_n = sum(1 for p in all_items if p["done"])
     complete = done_n == len(all_items)
-    st.write(f"### ✅ To finish Round {cur} — {done_n}/{len(all_items)} complete")
+    # The full ordered checklist is the "path" at the top of this page (one tracker,
+    # not two). Here: a one-line status that points back to it.
     if complete:
-        st.success("Everything for this round is complete — decisions made and concepts covered. 🎉")
+        st.success(f"✅ Everything for Round {cur} is complete — decisions made and concepts "
+                   "covered. 🎉 Commit below when you're ready.")
     else:
-        st.caption("Amber items must be completed this round. Green items are done. "
-                   "Every concept is covered either by a decision or by answering its question.")
-
-    st.markdown("**Decisions to make (actions in the tools)**")
-    _render_checklist(cl["decisions"])
-    _concept_questions = [c for c in cl["questions"] if c.get("needs_question", True)]
-    if _concept_questions:
-        st.markdown("**Concepts to answer (short written answers on the Concept Check page)**")
-        _render_checklist(_concept_questions)
-    else:
-        st.caption("✅ Every concept this round is covered by your decisions — nothing to write "
-                   "on the Concept Check page.")
-    if cl["carried"]:
-        st.markdown("**⏪ Carried over from earlier rounds — finish these now**")
-        _render_checklist([{**c, "label": f"(R{c['round']}) {c['label']}"} for c in cl["carried"]])
+        st.info(f"✅ **Round {cur}: {done_n}/{len(all_items)} complete.** Your step-by-step "
+                "checklist (with a Go button for each step) is the **🗺️ path** at the top of "
+                "this page.")
 
     # ---- Productive failure: log a course correction any round --------------
     _mini_pivot_section(team)

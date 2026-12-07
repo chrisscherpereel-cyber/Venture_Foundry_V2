@@ -679,30 +679,48 @@ def _instructor_blocks(team_id, items, rounds, cur):
         blocks.append(("h3", "AI use"))
         blocks.append(("p", f"{len(ai)} AI-assist log(s); {decided} evaluated "
                             f"(verified / rejected / modified), {len(ai) - decided} unverified."))
-    # Points to discuss
-    pts = []
-    uncommitted = [r for r in jr if r < cur and not round_status(team_id, r)["committed"]]
-    if uncommitted:
-        pts.append("Did not commit: " + ", ".join(round_label(r) for r in uncommitted) + ".")
+    # Instructor-only follow-ups (the coaching guidance itself is near the top)
+    import guidance
+    pts = [a["text"] for a in guidance.coaching(team_id)["instructor_actions"]]
     for i in items:
         if i["kind"] == "evidence" and i.get("similar_to"):
             pts.append(f"Possible near-duplicate evidence (similar to item #{i['similar_to']}): "
                        f"{i['title']}")
-        if i["kind"] == "experiment" and i.get("override"):
-            pts.append(f"Experiment outcome overridden by the team: {i['title']}")
         if i["kind"] == "assumption" and i.get("status_source") == "instructor":
             pts.append(f"Assumption status set by instructor: {i['title']} ({i.get('status')})")
-    pts += _open_items(team_id, items, cur)
-    contrad = sum(1 for i in items if i["kind"] == "evidence" and i.get("counted")
-                  and i.get("direction") == "Contradicts")
-    sup = sum(1 for i in items if i["kind"] == "evidence" and i.get("counted")
-              and i.get("direction") == "Supports")
-    if sup >= 4 and contrad == 0:
-        pts.append(f"All {sup} directional evidence items support the team's assumptions — "
-                   "worth asking what would change their mind.")
-    blocks.append(("h3", "Points to discuss"))
-    blocks.append(("bullets", pts) if pts
-                  else ("p", "Nothing flagged."))
+    blocks.append(("h3", "Your follow-ups"))
+    blocks.append(("bullets", pts) if pts else ("p", "Nothing waiting on you for this team."))
+    return blocks
+
+
+def coaching_blocks(team_id, audience):
+    """Constructive feedback (see guidance.coaching): strengths, what to strengthen with a
+    concrete 'try', questions to discuss and next steps. The team version uses wording
+    that names no individual member."""
+    import guidance
+    c = guidance.coaching(team_id)
+    inst = audience == "instructor"
+    blocks = [("h2", "Coaching guidance" if inst else "Feedback: what's working and what's next")]
+    if inst:
+        a = c["attention"]
+        blocks.append(("p", f"{a['icon']} **{a['level']}**"
+                            + (f" — {a['top']}" if a["top"] else "")))
+    else:
+        blocks.append(("note", "Generated from your record by the Foundry. Your instructor may "
+                               "add to it or send you their own notes."))
+    blocks.append(("h3", "What's working"))
+    blocks.append(("bullets", c["strengths"]) if c["strengths"]
+                  else ("p", "Not enough tested work yet to point to — the first resolved "
+                             "experiment will change that."))
+    if c["growth"]:
+        blocks.append(("h3", "What to strengthen"))
+        blocks.append(("items", [((g["text"] if inst else g["team_text"]),
+                                  ("priority " + "●" * g["severity"]) if inst else "",
+                                  [f"Try: {g['try']}"]) for g in c["growth"]]))
+    blocks.append(("h3", "Questions to discuss" if inst else "Questions for your next team meeting"))
+    blocks.append(("bullets", c["questions"]))
+    blocks.append(("h3", "Next steps"))
+    blocks.append(("bullets", c["next_steps"]))
     return blocks
 
 
@@ -739,8 +757,9 @@ def build_report(team_id, audience="team", rounds=None):
                       ("Stage", t.get("stage") or "—"),
                       ("Covers", f"{span} · current round {cur} of {logic.total_rounds()}"),
                       ("Generated", datetime.now().strftime("%Y-%m-%d %H:%M"))]),
-              ("h2", "At a glance"), ("kv", _glance(team_id, all_items)),
-              ("h2", "Key learning")] + _highlights(all_items)
+              ("h2", "At a glance"), ("kv", _glance(team_id, all_items))]
+    blocks += coaching_blocks(team_id, audience)
+    blocks += [("h2", "Key learning")] + _highlights(all_items)
     blocks += [("h2", "The business model now")] + _current_model(team_id)
     blocks += [("h2", "Round by round")]
     blocks += [("note", "Substantial work only: canvas versions that changed something, counted "

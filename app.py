@@ -292,20 +292,25 @@ def _student_nav(team):
 def _next_action_strip(team, page):
     """A thin 'you are here / do this next' strip at the top of each tool page, so the
     student's next move travels with them instead of living only in the sidebar."""
-    if page in ("Round Briefing", "My Venture", "Leaderboard", "Demo Day"):
-        return   # these pages already carry their own guidance
+    if page == "Round Briefing":
+        return   # the briefing is the home page and carries the full path
     rnd = db.current_round()
     nxt = logic.next_action(team["id"], rnd)
-    c1, c2 = st.columns([5, 2])
+    c1, c2, c3 = st.columns([6, 2, 2])
+    group = next((g for g, ps in STUDENT_NAV_GROUPS.items() if page in ps), "🔧 Tools")
+    here = f"📍 Round {rnd} · {group.split(' ', 1)[-1]} › **{page}**"
     if nxt and nxt.get("label"):
-        c1.caption(f"📍 Round {rnd}  ·  👉 **Next:** {nxt['label']}"
+        c1.caption(f"{here}  ·  👉 Next: {nxt['label']}"
                    + (f" → {nxt['tool']}" if nxt.get("tool") else ""))
         target = STUDENT_PAGE_ALIASES.get(nxt.get("tool"), nxt.get("tool"))
         if target and target in STUDENT_PAGES and target != page:
-            c2.button("Go to next ▸", key="nextstrip_go",
+            c2.button("Go to next ▸", key="nextstrip_go", width="stretch",
                       on_click=_set_student_page, args=(target,))
     else:
-        c1.caption(f"📍 Round {rnd}  ·  ✅ You're caught up this round.")
+        c1.caption(f"{here}  ·  ✅ You're caught up this round — commit when ready.")
+    c3.button("🏠 This week", key="nextstrip_home", width="stretch",
+              help="Back to the Round Briefing: your path through this round.",
+              on_click=_set_student_page, args=(STUDENT_HOME,))
 
 
 def _sidebar_todo(team):
@@ -339,11 +344,17 @@ def _sidebar_todo(team):
     open_items = [i for i in items if not i["done"]]
     if open_items:
         with st.expander(f"📝 {len(open_items)} still to do"):
-            for i in open_items:
+            st.caption("Click an item to go where it's done. ⏪ = from an earlier round.")
+            for k, i in enumerate(open_items):
                 tool = i.get("tool", "")
                 carried = " ⏪" if i.get("carried") else ""
                 label = i.get("label", i.get("concept", ""))
-                st.caption(f"⬜ {label}" + (f" · *{tool}*" if tool else "") + carried)
+                target = STUDENT_PAGE_ALIASES.get(tool, tool)
+                if target in STUDENT_PAGES:
+                    st.button(f"⬜ {label}{carried}", key=f"todo_item_{k}", width="stretch",
+                              help=f"Open {target}", on_click=_set_student_page, args=(target,))
+                else:
+                    st.caption(f"⬜ {label}" + (f" · *{tool}*" if tool else "") + carried)
     else:
         st.caption("✅ Everything for this round is done.")
 
@@ -548,6 +559,8 @@ def instructor_shell():
         st.button("Log out", on_click=logout)
 
     _scroll_top_on_change("_instructor_page", page)
+    if page != INSTRUCTOR_HOME:
+        vr.director_next_strip(page)
     INSTRUCTOR_PAGES[page]()
 
 

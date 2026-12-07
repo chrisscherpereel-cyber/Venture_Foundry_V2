@@ -1,6 +1,6 @@
 # Venture Foundry — Development Handoff
 
-_Last updated: 2026-12-07 · `main` = Stage 1, review fixes, Stage 2, roster editing, and Work Review + summary reports (`ae6ebfc`)._
+_Last updated: 2026-12-07 · `main` = Stage 1, review fixes, Stage 2, roster editing, and Work Review + summary reports (`327b1f8`). **Coaching guidance + navigation are on `dev/coaching-navigation` — NOT merged.**_
 
 Planning documents (Claude Docs, in the "New Venture Foundry" project):
 - *Venture Foundry V2 — Audit and Development Plan* (audit, backlog B1–B20)
@@ -173,6 +173,25 @@ Request: let the instructor review prior and current work in an organized way, a
 - **SQLite:** 144 passed.
 - **Local Postgres 16:** 142 passed, 2 skipped (SQLite-only).
 - Also checked in a real Streamlit server + Chrome (Work Review modes, canvas compare, Team Report, the HTML report). Not run against Neon.
+
+## Coaching guidance + navigation (2026-12-07, branch `dev/coaching-navigation`)
+
+Request: add recommended instructor guidance (points to discuss) that gives constructive feedback, and make the app easier to navigate for students, teams and the instructor ("easy to get lost and not know what to do next").
+
+| Piece | What it does | Where |
+|---|---|---|
+| Coaching engine | Per team: **strengths** (specific, quoting the team's own work: refuted-and-pivoted, contradicting evidence, behavioral evidence, pre-registered predictions, calibration, evidence-backed pivots, model updated after learning, commit streak, partners, verified AI); **growth** items with observation + concrete *try*, severity 1–3, and team-safe wording (rules: quiet two rounds, untested importance ≥ 4, stale designed tests, no prediction/threshold, opinion-heavy evidence, one-sided evidence, model unchanged after a refutation/pivot, canvas not revised in 2+ rounds, last round uncommitted, members without a journal entry, unverified AI, evidence without interpretation/limits, carried-over work); **questions** built from the record (+ the Director's questions as fallback); **next steps** (top 3 tries); **instructor follow-ups** ({text, page}); **attention** = sum of severities (≥ 6 🔴, ≥ 3 🟡, else 🟢). | `guidance.coaching` |
+| Feedback message | Editable draft (sign-as, subject, body); Send → team Inbox with subject "Coaching feedback — Round N"; Rebuild draft; ✨ AI polish only when `logic.ai_available()`; history of sent feedback. | `guidance.feedback_draft/feedback_history`, `views_review._coaching_tab` |
+| Work Review | New default **🧭 Coaching overview** (teams sorted by attention, feedback-sent status, Review & coach ▸). Team view: ◀ Previous / Next ▶, **Coaching** tab first; round filters moved into a collapsed expander; timeline moved into *By round*. Modes keyed `coach/team/round/reports`. | `views_review.work_review` |
+| Reports | Both versions now include coaching right after *At a glance* (instructor: "Coaching guidance" with attention and priorities; team: "Feedback: what's working and what's next", no member names). Instructor "Points to discuss" became **Your follow-ups**. | `report.coaching_blocks` |
+| Director navigation | **📋 What needs you now** on Start here (prioritized, Go ▸ to page and team); a strip on every other Director page (*next for you* + 🏠 Start here). "Cohort Overview" shortcut on Start here became "🧭 Coach teams". | `guidance.director_todo`, `views_review.director_todo_panel/director_next_strip`, `app.instructor_shell` |
+| Student/team navigation | Round Briefing: **💬 Feedback from your instructor** (latest coaching message, this or last round) and **🗺️ path through the round** (carried → this round → per-member journal detail → Commit; Go ▸ per open step). The old duplicate "To finish Round N" checklist became a one-line status pointing to the path. Every page except the briefing shows *Round › section › page*, next step and **🏠 This week**; sidebar to-do items are buttons. Fixed literal `**` in the briefing's next-step banner. | `guidance.student_path/member_journals/latest_feedback`, `views_review.student_path_panel/student_feedback_card`, `app._next_action_strip/_sidebar_todo`, `views_student.round_briefing` |
+
+**No schema change.** Writes: only the coaching message (one `messages` row). Rollback = redeploy `main` (`327b1f8`).
+
+**Cost:** `coaching()` is run-memoized; the Coaching overview and Start here compute it for every team once per render. The per-page Director strip skips coaching (cheap checks only).
+
+**Tests (2026-12-07):** `tests/test_work_review.py` now 22 (+ coaching specifics, team-safe wording, director to-do, student path order, send-and-student-sees-it, overview → team → next, Start here to-do + strip, student strip home). **SQLite 153 passed; Postgres 16 151 passed, 2 skipped.** Checked in a real Streamlit server + Chrome. Not run against Neon.
 
 ## Known limitations / unresolved
 - **Experiment-result writes:** evidence and credit are atomic in one transaction. The follow-on assumption-status refresh is a separate write; it is idempotent and is recomputed on the next evidence or result event if it is ever interrupted.

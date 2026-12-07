@@ -161,8 +161,9 @@ def test_team_and_instructor_reports(game):
         assert "Refuted" in md                                   # settled by the experiment
         assert "test a $15 kit" in md                            # the pivot
         assert "Persona said yes" not in md                      # practice isn't substantial
-    assert "Instructor notes" in imd and "Points to discuss" in imd
+    assert "Instructor notes" in imd and "Coaching guidance" in imd and "Your follow-ups" in imd
     assert "Instructor notes" not in tmd and "Open risks" in tmd
+    assert "Feedback: what's working" in tmd and "Your follow-ups" not in tmd
     # Round-limited report keeps whole-record highlights but lists only that round
     r1 = report.to_markdown(report.build_report(tids[0], "team", [1]))
     assert "### Round 2" not in r1 and "### Round 1" in r1
@@ -199,8 +200,7 @@ def _run(state, setup=None):
     return at
 
 
-@pytest.mark.parametrize("mode", ["👥 One team, round by round", "🔁 One round, all teams",
-                                  "📄 Summary reports"])
+@pytest.mark.parametrize("mode", ["coach", "team", "round", "reports"])
 def test_work_review_modes_render(game, mode):
     gid, tids, _aid = game
     at = _run({"role": "instructor", "instructor_ok": True, "instr_page": "Work Review",
@@ -212,7 +212,7 @@ def test_work_review_sends_team_report_to_inbox(game):
     gid, tids, _aid = game
     n0 = len(db.list_messages(tids[0]))
     at = _run({"role": "instructor", "instructor_ok": True, "instr_page": "Work Review",
-               "active_game_id": gid, "wr_mode": "📄 Summary reports",
+               "active_game_id": gid, "wr_mode": "reports",
                "wr_rep_team": tids[0]})
     at.button(key=f"wr_send_{tids[0]}").click().run()
     assert not at.exception
@@ -227,3 +227,106 @@ def test_team_report_page_renders(game):
     at = _run({"role": "student", "team_id": tids[0], "student_page": "Team Report"})
     assert not at.exception, at.exception
     assert any("At a glance" in m.value for m in at.markdown)
+
+
+# ---- coaching + navigation (2026-12-07, second revision) ------------------ #
+import guidance  # noqa: E402
+
+
+def test_coaching_names_specific_strengths_and_growth(game):
+    gid, tids, _aid = game
+    c = guidance.coaching(tids[0])
+    text = " ".join(c["strengths"])
+    assert "refuted" in text.lower()                       # learned from a failed test
+    assert any("prediction" in s.lower() for s in c["strengths"])
+    assert c["questions"] and len(c["next_steps"]) <= 3
+    for g in c["growth"]:
+        assert g["try"] and 1 <= g["severity"] <= 3
+    # Beta has an untested importance-5 assumption from Round 1 → flagged with a 'try'
+    b = guidance.coaching(tids[1])
+    assert any("hasn't been tested" in g["text"] for g in b["growth"])
+    assert b["attention"]["level"] in ("Watch", "Needs attention")
+    assert any("cheapest way" in q for q in b["questions"])
+
+
+def test_feedback_draft_and_team_wording_name_no_member(game):
+    gid, tids, _aid = game
+    team = db.get_team(tids[0])
+    c = guidance.coaching(tids[0])
+    subj, body = guidance.feedback_draft(team, c, signature="Dr. S")
+    assert subj.startswith(guidance.FEEDBACK_SUBJECT)
+    assert "WHAT'S WORKING" in body and "NEXT STEPS" in body and body.rstrip().endswith("Dr. S")
+    jg = [g for g in c["growth"] if g["key"] == "journal"]
+    if jg:                              # instructor text names the member, team text doesn't
+        assert "Ana" in jg[0]["text"] or "Ben" in jg[0]["text"]
+        assert "Ana" not in jg[0]["team_text"] and "Ben" not in jg[0]["team_text"]
+        assert "Ana" not in body.split("WHAT TO STRENGTHEN")[1].split("QUESTIONS")[0]
+
+
+def test_director_todo_points_to_pages(game):
+    gid, tids, _aid = game
+    todo = guidance.director_todo(db.list_teams(gid), 3)
+    assert todo and all(t["page"] for t in todo)
+    assert todo == sorted(todo, key=lambda t: t["priority"])
+    assert any(t["page"] == "Evidence Review" for t in todo)        # pending experiment item
+
+
+def test_student_path_orders_and_ends_with_commit(game):
+    gid, tids, _aid = game
+    team = db.get_team(tids[0])
+    steps = guidance.student_path(team, 3)
+    assert steps[-1]["kind"] == "commit"
+    assert [s["n"] for s in steps] == list(range(1, len(steps) + 1))
+    assert sum(1 for s in steps if s["next"]) <= 1
+    carried = [i for i, s in enumerate(steps) if s["carried"]]
+    if carried:
+        assert max(carried) < min(i for i, s in enumerate(steps) if not s["carried"])
+    assert any("members" in (s.get("detail") or "") for s in steps)  # per-member journal
+
+
+def test_coaching_send_and_student_sees_it(game):
+    gid, tids, _aid = game
+    tid = tids[1]
+    at = _run({"role": "instructor", "instructor_ok": True, "instr_page": "Work Review",
+               "active_game_id": gid, "wr_mode": "team", "wr_team": tid})
+    assert not at.exception, at.exception
+    at.button(key=f"wr_fb_send_{tid}").click().run()
+    assert not at.exception
+    db.end_request()
+    assert guidance.feedback_sent_this_round(tid, 3)
+    st_at = _run({"role": "student", "team_id": tid, "student_page": "Round Briefing"})
+    assert not st_at.exception, st_at.exception
+    assert any("Feedback from your instructor" in e.label for e in st_at.expander)
+    assert any("path through Round 3" in e.label for e in st_at.expander)
+
+
+def test_overview_button_opens_team(game):
+    gid, tids, _aid = game
+    at = _run({"role": "instructor", "instructor_ok": True, "instr_page": "Work Review",
+               "active_game_id": gid, "wr_mode": "coach"})
+    at.button(key=f"wr_open_{tids[0]}").click().run()
+    assert not at.exception
+    assert at.session_state["wr_mode"] == "team" and at.session_state["wr_team"] == tids[0]
+    at.button(key="wr_next").click().run()
+    assert at.session_state["wr_team"] == tids[1]
+
+
+def test_director_home_todo_and_strip(game):
+    gid, tids, _aid = game
+    at = _run({"role": "instructor", "instructor_ok": True, "instr_page": "🏠 Start here",
+               "active_game_id": gid})
+    assert not at.exception, at.exception
+    assert any("What needs you now" in m.value for m in at.markdown)
+    at.button(key="todo_0").click().run()
+    assert not at.exception
+    assert at.session_state["instr_page"] != "🏠 Start here"
+    at.button(key="dstrip_home").click().run()
+    assert at.session_state["instr_page"] == "🏠 Start here"
+
+
+def test_student_strip_home_and_todo_buttons(game):
+    gid, tids, _aid = game
+    at = _run({"role": "student", "team_id": tids[0], "student_page": "Canvases"})
+    assert not at.exception, at.exception
+    at.button(key="nextstrip_home").click().run()
+    assert at.session_state["student_page"] == "Round Briefing"
