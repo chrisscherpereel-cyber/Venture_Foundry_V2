@@ -1,6 +1,6 @@
 # Venture Foundry — Development Handoff
 
-_Last updated: 2026-12-07 · `main` = Stage 1, review fixes, Stage 2, roster editing, Work Review + summary reports, and coaching guidance + navigation._
+_Last updated: 2026-12-09 · `main` = Stage 1, review fixes, Stage 2, roster editing, Work Review + summary reports, coaching guidance + navigation (`3566069`). **Student-review fixes (rounds 1–3) are on `dev/student-review-fixes` — NOT merged.**_
 
 Planning documents (Claude Docs, in the "New Venture Foundry" project):
 - *Venture Foundry V2 — Audit and Development Plan* (audit, backlog B1–B20)
@@ -192,6 +192,25 @@ Request: add recommended instructor guidance (points to discuss) that gives cons
 **Cost:** `coaching()` is run-memoized; the Coaching overview and Start here compute it for every team once per render. The per-page Director strip skips coaching (cheap checks only).
 
 **Tests (2026-12-07):** `tests/test_work_review.py` now 22 (+ coaching specifics, team-safe wording, director to-do, student path order, send-and-student-sees-it, overview → team → next, Start here to-do + strip, student strip home). **SQLite 153 passed; Postgres 16 151 passed, 2 skipped.** Checked in a real Streamlit server + Chrome. Not run against Neon.
+
+## Student review of rounds 1–3 (2026-12-09, branch `dev/student-review-fixes`)
+
+From the student reviewer's document *Review_rounds_1-3.docx*. Overall: "This part made sense, and it was easy to understand." Eight change requests, all made:
+
+| # | Review comment | Cause | Change | Where |
+|---|---|---|---|---|
+| 1 | Ctrl+Enter in an AI log closes it | The log is an `st.form` inside a popover; Ctrl+Enter in a text area submitted the form, the rerun closed the popover, and `clear_on_submit=True` wiped the text if a required field was empty | `enter_to_submit=False`; `clear_on_submit=False`; text cleared only after a successful save; confirmation shown as a toast after the rerun; error says nothing was lost. Verified in Chrome: after Ctrl+Enter the popover stays open with the text kept | `views_student._ai_full_log`, `_ai_ack_popover` |
+| 2 | No visual cue that the Customer Profile is done | The "Saved" message was written just before `st.rerun()`, so it vanished | Message carried across the rerun (banner + toast); a status box lists this round's canvas deliverables ✅/⬜ and turns green ("Canvas work for Round N is done") when all are done; the canvas picker marks canvases saved this round with ✅ | `views_student.canvases` |
+| 3 | Evidence form keeps old answers | Only 7 of ~15 field keys were cleared | Every `ev_*` field resets after a successful log (type, date, sample n, the four strength questions, linked assumption, direction, origin…). A failed log still keeps everything | `views_student.evidence_ledger` |
+| 4 | Put the opportunity territory above the founder card | — | Moved; guide step reworded | `views_student.founder_opportunity` |
+| 5 | Switching student in the Decision Journal keeps the previous student's text | Widget keys were per round, not per student | Form and field keys include the student (`jr_<field>_<student>_<round>`) | `views_student.decision_journal` |
+| 6 | Start "Which AI" / "How did you use it" on the previous answer | — | New logs default to the team's most recent log's model and use type (and those two are not cleared after saving) | `views_student._ai_full_log` |
+| 7 | Audit dropdowns are unclear; students will click through | Two-word labels | Full questions (e.g. "Is the AI assuming things about your case or customer that nobody has confirmed?", "How will YOU check the AI's main claim in the real world (not by asking the AI again)?") with guidance in the help, and plain-language answers. **Stored values unchanged** (display only, via `content.AI_AUDIT_DISPLAY`), so older logs read the same. New rule: a log can't be marked Verified with "No plan yet" as the check | `content.AI_AUDIT_QUESTIONS/AI_AUDIT_DISPLAY`, `_ai_full_log` |
+| 8 | "Venture name and one-line description" | — | Label changed | `views_student._venture_name_section` area (candidate ventures form) |
+
+**No schema change.** Rollback = redeploy `3566069`.
+
+**Tests (2026-12-09):** `tests/test_review_feedback.py` (10), one per item (Ctrl+Enter behaviour checked in Chrome, since AppTest can't send key presses). **SQLite 163 passed; Postgres 16 161 passed, 2 skipped.**
 
 ## Known limitations / unresolved
 - **Experiment-result writes:** evidence and credit are atomic in one transaction. The follow-on assumption-status refresh is a separate write; it is idempotent and is recomputed on the next evidence or result event if it is ever interrupted.

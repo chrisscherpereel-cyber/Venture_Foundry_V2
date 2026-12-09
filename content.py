@@ -1682,6 +1682,49 @@ AI_AUDIT_UNSUPPORTED = ["Not checked yet", "None spotted", "A few unsupported cl
 AI_VERIFY_METHODS = ["Not planned yet", "Ask or observe real customers", "Run an experiment",
                      "Use evidence we already have", "Other"]
 
+# What students SEE for each audit question and answer. Stored values stay the short
+# options above (so older logs read the same); only the wording on screen is fuller.
+AI_AUDIT_QUESTIONS = {
+    "a": ("Is the AI assuming things about your case or customer that nobody has confirmed?",
+          "Read the answer again and ask: what must be true for this to hold? e.g. that "
+          "your customers have a budget, already feel this pain, or behave like 'typical' "
+          "customers. If you found some, add them in the notes."),
+    "u": ("Did the AI state anything as fact without evidence — numbers, market sizes, "
+          "prices, or what customers will do?",
+          "Confident-sounding claims with no source are the most common AI error. Treat "
+          "them as guesses until real evidence backs them."),
+    "d": ("Where did the AI's information come from — and have you checked it yourself?",
+          "AI tools often invent or misquote sources. Only pick 'checked' if you opened the "
+          "source and it says what the AI claimed."),
+    "v": ("How will YOU check the AI's main claim in the real world (not by asking the AI "
+          "again)?",
+          "Pick the real-world check you'll use: talk to or watch real customers, run an "
+          "experiment, or compare it with evidence you've already logged."),
+    "s": ("Where does this claim stand right now?",
+          "Unverified until a real-world check settles it. Verified = your check agreed; "
+          "Modified = you kept a corrected version; Rejected = your check showed it was wrong."),
+}
+AI_AUDIT_DISPLAY = {
+    "Not checked yet": "Not checked yet",
+    "Some identified": "Yes — I spotted some assumptions",
+    "Listed the key assumptions": "Yes — I listed the key assumptions (in the notes)",
+    "None spotted": "No — its claims are sourced or common knowledge",
+    "A few unsupported claims": "Some claims have no evidence behind them",
+    "Mostly unsupported": "Most of it is unsupported guesswork",
+    "No source given": "It gave no source",
+    "Cited a source but I haven't checked it": "It cited a source, but I haven't checked it",
+    "I checked the source myself": "I opened the source and it says what the AI claimed",
+    "Not planned yet": "No plan yet",
+    "Ask or observe real customers": "Talk to or observe real customers",
+    "Run an experiment": "Run an experiment",
+    "Use evidence we already have": "Compare it with evidence we've already logged",
+    "Other": "Another real-world check (describe it in the notes)",
+    "Unverified": "Unverified — not checked against the real world yet",
+    "Verified": "Verified — a real-world check agreed",
+    "Modified": "Modified — kept a corrected version",
+    "Rejected": "Rejected — a real-world check showed it was wrong",
+}
+
 # Worked examples shown beside the two required quick-log fields.
 AI_CLAIM_EXAMPLE = "e.g. 'Coffee shops will pay $49/mo for automated inventory forecasting.'"
 AI_VERIFY_EXAMPLE = ("e.g. 'Ask 5 real shop owners for a paid pre-order — not the AI — and see "

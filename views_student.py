@@ -7,6 +7,7 @@ user can run the simulation without an instruction manual.
 """
 
 import json
+import re
 
 import streamlit as st
 
@@ -295,7 +296,18 @@ def _ai_full_log(team, area, key, existing=None):
         return opts.index(val) if val in opts else default
 
     assums = db.list_assumptions(team["id"])
-    with st.form(f"ai_full_{key}", clear_on_submit=(existing is None)):
+    # New logs start from the team's last choice of AI and use (review feedback:
+    # most teams use the same tool the same way, so don't make them re-pick it).
+    if existing is None:
+        _last = db.list_ai_logs(team["id"])
+        if _last:
+            e = {"ai_model": _last[0].get("ai_model"), "use_type": _last[0].get("use_type")}
+    _show = lambda v: content.AI_AUDIT_DISPLAY.get(v, v)   # noqa: E731
+    _Q = content.AI_AUDIT_QUESTIONS
+    # enter_to_submit=False: Ctrl+Enter in a text box must NOT submit (and close) the
+    # log half-filled. Not clearing on submit: a validation error keeps what was typed;
+    # fields are cleared only after a successful save (below).
+    with st.form(f"ai_full_{key}", clear_on_submit=False, enter_to_submit=False):
         if existing is not None:
             tool_area = st.text_input("Where did you use AI?", value=e.get("tool_area", ""),
                                       key=f"af_area_{key}")
@@ -322,29 +334,26 @@ def _ai_full_log(team, area, key, existing=None):
                               value=e.get("ai_output", ""), key=f"af_o_{key}",
                               placeholder=content.AI_CLAIM_EXAMPLE,
                               help="What the AI produced. Treat it as opinion until verified.")
-        st.markdown("**Audit** — pick from the dropdowns (fast):")
+        st.markdown("**Audit — check the AI before you trust it.** Read each question and "
+                    "answer honestly; these answers are part of your team's AI-use record.")
         pa, na = _split_pick(e.get("audit_a"), content.AI_AUDIT_ASSUMPTIONS)
         pu, nu = _split_pick(e.get("audit_u"), content.AI_AUDIT_UNSUPPORTED)
         pv, nv = _split_pick(e.get("verify_plan") or e.get("audit_i"), content.AI_VERIFY_METHODS)
-        a1, a2 = st.columns(2)
-        a_assum = a1.selectbox("Hidden assumptions?", content.AI_AUDIT_ASSUMPTIONS,
+        a_assum = st.selectbox(_Q["a"][0], content.AI_AUDIT_ASSUMPTIONS,
                                index=_idx(content.AI_AUDIT_ASSUMPTIONS, pa) if existing else 0,
-                               key=f"af_a_{key}", help="Did you find what must be true for it to hold?")
-        a_unsup = a2.selectbox("Unsupported claims?", content.AI_AUDIT_UNSUPPORTED,
+                               format_func=_show, key=f"af_a_{key}", help=_Q["a"][1])
+        a_unsup = st.selectbox(_Q["u"][0], content.AI_AUDIT_UNSUPPORTED,
                                index=_idx(content.AI_AUDIT_UNSUPPORTED, pu) if existing else 0,
-                               key=f"af_u_{key}", help="Confident statements with no evidence.")
-        a3, a4 = st.columns(2)
-        a_data = a3.selectbox("Sources / data?", content.AI_DATA_SOURCES,
+                               format_func=_show, key=f"af_u_{key}", help=_Q["u"][1])
+        a_data = st.selectbox(_Q["d"][0], content.AI_DATA_SOURCES,
                               index=_idx(content.AI_DATA_SOURCES, e.get("data_source")),
-                              key=f"af_d_{key}", help="AI often invents sources — pick honestly.")
-        a_verify = a4.selectbox("How will you verify?", content.AI_VERIFY_METHODS,
+                              format_func=_show, key=f"af_d_{key}", help=_Q["d"][1])
+        a_verify = st.selectbox(_Q["v"][0], content.AI_VERIFY_METHODS,
                                 index=_idx(content.AI_VERIFY_METHODS, pv) if existing else 0,
-                                key=f"af_v_{key}", help="A real-world check — not the AI itself.")
-        status = st.selectbox("Status", content.AI_STATUS_OPTIONS,
+                                format_func=_show, key=f"af_v_{key}", help=_Q["v"][1])
+        status = st.selectbox(_Q["s"][0], content.AI_STATUS_OPTIONS,
                               index=_idx(content.AI_STATUS_OPTIONS, e.get("status")),
-                              key=f"af_s_{key}",
-                              help="Unverified until a real test settles it. Verifying is what "
-                                   "the round score rewards.")
+                              format_func=_show, key=f"af_s_{key}", help=_Q["s"][1])
         link_id = None
         if assums:
             opts = [None] + [a["id"] for a in assums]
@@ -370,7 +379,11 @@ def _ai_full_log(team, area, key, existing=None):
         label = "Save changes" if existing is not None else "Log AI use"
         if st.form_submit_button(label, type="primary"):
             if not prompt.strip() or not output.strip():
-                st.error("Both the **prompt** and the **AI response** are required.")
+                st.error("Both the **prompt** and the **AI response** are required. "
+                         "Nothing you typed was lost.")
+            elif status == "Verified" and a_verify == "Not planned yet":
+                st.error("You marked this **Verified** but chose no real-world check. Pick how "
+                         "you checked it, or leave it Unverified for now.")
             else:
                 fields = {
                     "tool_area": tool_area, "use_type": use_type, "ai_model": ai_model,
@@ -387,8 +400,14 @@ def _ai_full_log(team, area, key, existing=None):
                     st.success("AI log updated.")
                 else:
                     db.add_ai_log(team["id"], {"round": db.current_round(), **fields})
-                    st.success("AI use logged with its audit. It auto-verifies if you linked an "
-                               "assumption; otherwise update its status once you've checked it.")
+                    st.session_state["_ai_flash"] = (
+                        "AI use logged with its audit. It auto-verifies if you linked an "
+                        "assumption; otherwise update its status once you've checked it.")
+                    # Clear this form's text (dropdowns keep the last AI/use choice).
+                    for _k in (f"af_p_{key}", f"af_o_{key}", f"af_a_{key}", f"af_u_{key}",
+                               f"af_d_{key}", f"af_v_{key}", f"af_s_{key}", f"af_link_{key}",
+                               f"afn_a_{key}", f"afn_u_{key}", f"afn_i_{key}", f"afn_t_{key}"):
+                        st.session_state.pop(_k, None)
                 st.rerun()
 
 
@@ -397,7 +416,10 @@ def _ai_ack_popover(team, area, key, label=_AI_ICON):
     Must NOT be placed inside an st.form."""
     if team is None or logic.editing_locked(team["id"]):
         return
-    with st.popover(label, help="Log AI use here — quick dropdown audit."):
+    _flash = st.session_state.pop("_ai_flash", None)
+    if _flash:
+        st.toast("✅ " + _flash)
+    with st.popover(label, help="Log AI use here — a short audit of what the AI told you."):
         _ai_full_log(team, area, key)
 
 
@@ -1749,7 +1771,7 @@ def founder_opportunity(team):
         "invent at least three possible ventures inside that territory and score each one, "
         "so you commit deliberately instead of falling in love with the first idea.",
         steps=[
-            "Read your founder card and opportunity territory below.",
+            "Read your opportunity territory and founder card below.",
             "Add three or more candidate ventures using the form.",
             "Score each on the five sliders (1 = poor, 5 = excellent).",
             "Compare them and discuss which to pursue — higher total scores are stronger bets.",
@@ -1763,6 +1785,11 @@ def founder_opportunity(team):
              "what this venture would need."),
         ],
     )
+
+    # Territory first: it frames everything on the founder card below.
+    st.write(f"### Opportunity territory\n**{team['opportunity'] or '—'}**")
+    st.caption("📬 Your welcome email in the **Inbox** maps out how to get started in this "
+               "territory and how to make a strong first round.")
 
     card = db.get_founder_card(team["id"])
     st.write("### Your founder card")
@@ -1800,10 +1827,6 @@ def founder_opportunity(team):
                        "grow skills by training, and hire specialists to fill gaps.")
     else:
         st.caption("The Director has not yet assigned a founder card.")
-
-    st.write(f"### Opportunity territory\n**{team['opportunity'] or '—'}**")
-    st.caption("📬 Your welcome email in the **Inbox** maps out how to get started in this "
-               "territory and how to make a strong first round.")
 
     st.divider()
     _venture_name_section(team, editable)
@@ -1861,7 +1884,7 @@ def founder_opportunity(team):
     with st.form("add_venture", clear_on_submit=True):
         st.write("**Add a candidate venture**")
         name = st.text_input(
-            "Venture name / one-line description",
+            "Venture name and one-line description",
             help="A short pitch of one possible business inside your territory, e.g. "
                  "'App that resells near-expiry grocery items to students.'")
         c1, c2, c3 = st.columns(3)
@@ -2117,9 +2140,12 @@ def canvases(team):
 
     canvas_keys = list(_CANVAS_DEFS.keys())
     default_idx = canvas_keys.index(focuses[0]) if focuses and focuses[0] in canvas_keys else 0
+    _all_versions = db.list_canvases(team["id"])
+    _saved_now = {c["ctype"] for c in _all_versions if c.get("round") == cur}
     ctype = st.selectbox(
         "Canvas type", canvas_keys, index=default_idx,
-        format_func=lambda k: _CANVAS_DEFS[k][0],
+        format_func=lambda k: ("✅ " if k in _saved_now else "") + _CANVAS_DEFS[k][0]
+        + (" — saved this round" if k in _saved_now else ""),
         help="Customer Profile → Value Proposition Canvas → Business Model Canvas → "
              "Environment Canvas is the guided order; each belongs to its own round.",
     )
@@ -2158,6 +2184,26 @@ def canvases(team):
     if existing:
         st.caption(f"{len(existing)} version(s) saved. Editing starts from the latest.")
 
+    # ---- Visual "done" cue: did this save complete the round's canvas work? -----
+    _flash = st.session_state.pop("_canvas_flash", None)
+    if _flash and _flash[0] == ctype:
+        st.toast(f"✅ Saved {title} version {_flash[1]}")
+        st.success(f"✅ **Saved {title} version {_flash[1]}.**")
+    _tasks = [d for d in logic.round_checklist(team["id"], cur)["decisions"]
+              if d.get("tool") == "Canvases"]
+    _mine = [c for c in existing if c.get("round") == cur]
+    if _tasks:
+        _left = [d for d in _tasks if not d["done"]]
+        _lines = "  \n".join(("✅ " if d["done"] else "⬜ ") + d["label"] for d in _tasks)
+        if not _left:
+            st.success(f"🎉 **Canvas work for Round {cur} is done.**  \n{_lines}  \n"
+                       "You can still save new versions as evidence comes in.")
+        else:
+            st.info(f"**Canvas work for Round {cur}** — {len(_tasks) - len(_left)}/"
+                    f"{len(_tasks)} done  \n{_lines}")
+    elif _mine:
+        st.success(f"✅ {title} saved this round (latest: v{_mine[-1]['version']}).")
+
     if canvas_ok and ctype == "customer_profile":
         _jtbd_builder(team, ctype, val)
 
@@ -2184,7 +2230,8 @@ def canvases(team):
             if st.form_submit_button(f"Save new {title} version",
                                      help="Store the current boxes as a new dated version."):
                 v = db.save_canvas(team["id"], ctype, data, vlabel, note)
-                st.success(f"Saved {title} version {v}.")
+                # Shown after the rerun (a message written here would vanish with it).
+                st.session_state["_canvas_flash"] = (ctype, v)
                 st.rerun()
     elif latest:
         st.caption("Latest saved version (read-only this round):")
@@ -2817,7 +2864,11 @@ def evidence(team):
                 sample_n=int(n_val) if n_val else None, limitations=limitations,
                 interpretation=interpretation, dims=None if practice else dims)
             if res["ok"]:
-                for k in ("ev_desc", "ev_src", "ev_just", "ev_lim", "ev_n", "ev_dir", "ev_interp"):
+                # Start the next item from a clean form: every field, including the type,
+                # date, the four strength questions and the linked assumption.
+                for k in [k for k in list(st.session_state.keys())
+                          if isinstance(k, str) and k.startswith("ev_")
+                          and not k.startswith(("ev_wd_", "ev_ai"))]:
                     st.session_state.pop(k, None)
                 st.session_state["_ev_flash"] = (
                     "warning" if res["pending"] or res["flags"] else "success", res["message"])
@@ -3296,13 +3347,16 @@ def reflections(team):
             st.caption("✏️ Editing your existing entry for this round.")
         persp = _journal_perspective(team, name, cur) if name else None
         _ai_ack_popover(team, "Decision Journal", "journal_ai", label=_AI_LOG_LABEL)
-        with st.form("reflection_form", clear_on_submit=False):
+        # Each student's fields have their own keys, so switching "Your name" shows that
+        # student's saved entry (or a blank one) — never the previous student's text.
+        _who = re.sub(r"[^a-z0-9]+", "_", (name or "anon").lower()).strip("_") or "anon"
+        with st.form(f"reflection_form_{_who}", clear_on_submit=False):
             vals = {}
             for keyname, label, stem in content.journal_core(cur):
                 vals[keyname] = st.text_area(label, value=ex.get(keyname, ""),
-                                             placeholder=stem, key=f"jr_{keyname}_{cur}")
+                                             placeholder=stem, key=f"jr_{keyname}_{_who}_{cur}")
             focus_answer = st.text_area(f"🎯 {focus_q}", value=ex.get("focus_answer", ""),
-                                        key=f"jr_focus_{cur}",
+                                        key=f"jr_focus_{_who}_{cur}",
                                         help="This prompt changes with the round's topic.")
             _assums = db.list_assumptions(team["id"])
             j_aid = None
@@ -3314,23 +3368,23 @@ def reflections(team):
                     index=_ids.index(ex.get("assumption_id")) if ex.get("assumption_id") in _ids else 0,
                     format_func=lambda i: "— (none)" if i is None else
                     next(a["text"] for a in _assums if a["id"] == i)[:90],
-                    key=f"jr_aid_{cur}",
+                    key=f"jr_aid_{_who}_{cur}",
                     help="Tie your reflection to one assumption. Entries tied to an assumption "
                          "count fully toward your reflection grade.")
                 changed = st.text_input(
                     "Did evidence change your mind about it this round? How?",
-                    value=ex.get("changed_mind") or "", key=f"jr_changed_{cur}",
+                    value=ex.get("changed_mind") or "", key=f"jr_changed_{_who}_{cur}",
                     placeholder="Yes — after 2 of 52 deposits I no longer think students plan a week ahead.")
             persp_note = ""
             if persp:
                 persp_note = st.text_area(
                     f"{persp['icon']} As {persp['name']}: {persp['lens']}",
-                    value=ex.get("perspective_note", ""), key=f"jr_persp_{cur}",
+                    value=ex.get("perspective_note", ""), key=f"jr_persp_{_who}_{cur}",
                     help="Answer this round's key decision from your assigned perspective.")
             with st.expander("Add more (optional)"):
                 for keyname, label, stem in content.JOURNAL_OPTIONAL:
                     vals[keyname] = st.text_area(label, value=ex.get(keyname, ""),
-                                                 placeholder=stem, key=f"jr_{keyname}_{cur}")
+                                                 placeholder=stem, key=f"jr_{keyname}_{_who}_{cur}")
             if st.form_submit_button("Save my entry", type="primary"):
                 if not name.strip():
                     st.error("Enter your name first (top of page).")
