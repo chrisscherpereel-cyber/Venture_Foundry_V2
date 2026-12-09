@@ -1,6 +1,6 @@
 # Venture Foundry — Development Handoff
 
-_Last updated: 2026-12-09 · `main` = Stage 1, review fixes, Stage 2, roster editing, Work Review + summary reports, coaching guidance + navigation (`3566069`). **Student-review fixes (rounds 1–3) + random founder/territory assignment are on `dev/student-review-fixes` — NOT merged.**_
+_Last updated: 2026-12-09 · `main` = Stage 1, review fixes, Stage 2, roster editing, Work Review + summary reports, coaching guidance + navigation, student-review fixes (rounds 1–3) and random founder/territory assignment._
 
 Planning documents (Claude Docs, in the "New Venture Foundry" project):
 - *Venture Foundry V2 — Audit and Development Plan* (audit, backlog B1–B20)
@@ -193,7 +193,7 @@ Request: add recommended instructor guidance (points to discuss) that gives cons
 
 **Tests (2026-12-07):** `tests/test_work_review.py` now 22 (+ coaching specifics, team-safe wording, director to-do, student path order, send-and-student-sees-it, overview → team → next, Start here to-do + strip, student strip home). **SQLite 153 passed; Postgres 16 151 passed, 2 skipped.** Checked in a real Streamlit server + Chrome. Not run against Neon.
 
-## Student review of rounds 1–3 (2026-12-09, branch `dev/student-review-fixes`)
+## Student review of rounds 1–3 (2026-12-09, merged to `main`)
 
 From the student reviewer's document *Review_rounds_1-3.docx*. Overall: "This part made sense, and it was easy to understand." Eight change requests, all made:
 
