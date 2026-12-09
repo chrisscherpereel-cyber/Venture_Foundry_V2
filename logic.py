@@ -8,6 +8,7 @@ Kept free of Streamlit so it can be unit-tested and reused.
 import hmac
 import json
 import os
+import random
 import re
 import threading
 from datetime import datetime, timezone
@@ -3152,6 +3153,37 @@ def ai_round_comment(team_id, round_no=None):
     return ai_comment(facts, system=system)
 
 
+def shuffled_assignments(n, pool, avoid=(), rng=None):
+    """n picks from `pool` in RANDOM order, so team 1 doesn't always get the first
+    territory or founder card. No repeats until the whole pool has been used; items in
+    `avoid` (e.g. territories other teams in the same section already have) go last.
+    Each further pass through the pool is reshuffled."""
+    rng = rng or random.SystemRandom()
+    pool = list(pool)
+    if not pool or n <= 0:
+        return []
+    avoid = list(avoid)          # list, not set: founder cards are dicts
+    fresh = [p for p in pool if p not in avoid]
+    taken = [p for p in pool if p in avoid]
+    rng.shuffle(fresh)
+    rng.shuffle(taken)
+    out = fresh + taken
+    while len(out) < n:
+        nxt = pool[:]
+        rng.shuffle(nxt)
+        out += nxt
+    return out[:n]
+
+
+def random_territory(rng=None):
+    return (rng or random.SystemRandom()).choice(content.OPPORTUNITY_TERRITORIES)
+
+
+def _game_territories(game_id="__active__"):
+    """Territories already held by teams in one game (default: the active game)."""
+    return {t.get("opportunity") for t in db.list_teams(game_id) if t.get("opportunity")}
+
+
 def quick_setup_teams(n_teams, difficulty, opportunity_mode="distinct",
                       opportunity_choice=None, founder_mode="balanced",
                       name_prefix="Team", clear_existing=False):
@@ -3176,14 +3208,19 @@ def quick_setup_teams(n_teams, difficulty, opportunity_mode="distinct",
 
     territories = content.OPPORTUNITY_TERRITORIES
     if opportunity_mode == "same" and not opportunity_choice:
-        opportunity_choice = territories[0]
+        opportunity_choice = random_territory()
+    n_teams = int(n_teams)
+    # Random, not by position: no repeats in a section until every territory is used,
+    # and territories existing teams already have are used last.
+    terr_order = shuffled_assignments(n_teams, territories,
+                                      avoid=() if clear_existing else _game_territories())
+    card_order = shuffled_assignments(n_teams, content.FOUNDER_CARDS)
 
     created = []
-    for i in range(int(n_teams)):
-        territory = (opportunity_choice if opportunity_mode == "same"
-                     else territories[i % len(territories)])
+    for i in range(n_teams):
+        territory = (opportunity_choice if opportunity_mode == "same" else terr_order[i])
         if founder_mode == "varied":
-            base_card = dict(content.FOUNDER_CARDS[i % len(content.FOUNDER_CARDS)])
+            base_card = dict(card_order[i])
         else:
             base_card = dict(content.BALANCED_FOUNDER_CARD)
         # Force equal resources regardless of the card's own defaults => fair start.
@@ -3395,11 +3432,16 @@ def import_roster(parsed, difficulty="Standard", opportunity_mode="distinct",
             summary["games"] += 1
         db.set_active_game(gid)
         made = []
+        # Random per section (see shuffled_assignments); "same" = one random territory
+        # shared by the whole section.
+        nt_ = len(g["teams"])
+        shared = random_territory()
+        terr_order = shuffled_assignments(nt_, territories, avoid=_game_territories(gid))
+        card_order = shuffled_assignments(nt_, content.FOUNDER_CARDS)
         for ti, t in enumerate(g["teams"]):
-            territory = (territories[0] if opportunity_mode == "same"
-                         else territories[ti % len(territories)])
+            territory = shared if opportunity_mode == "same" else terr_order[ti]
             if founder_mode == "varied":
-                base_card = dict(content.FOUNDER_CARDS[ti % len(content.FOUNDER_CARDS)])
+                base_card = dict(card_order[ti])
             else:
                 base_card = dict(content.BALANCED_FOUNDER_CARD)
             base_card["budget"] = preset["capital"]

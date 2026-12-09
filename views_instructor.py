@@ -1348,19 +1348,20 @@ def team_setup():
         q3, q4 = st.columns(2)
         opp_mode_label = q3.radio(
             "Opportunity territories", ["Distinct per team", "Same for all teams"],
-            help="Distinct = each team gets a different problem area (avoids teams competing "
-                 "for the identical customers). Same = every team tackles one shared territory "
-                 "(maximum comparability). Odds of success are equal either way.")
+            help="Distinct = each team gets a different problem area, assigned at random "
+                 "(no repeats until every territory is used). Same = every team tackles one "
+                 "shared territory (maximum comparability). Odds of success are equal either way.")
         opp_mode = "same" if opp_mode_label == "Same for all teams" else "distinct"
         opp_choice = None
         if opp_mode == "same":
-            opp_choice = q3.selectbox(
-                "Shared territory", content.OPPORTUNITY_TERRITORIES,
+            _shared = q3.selectbox(
+                "Shared territory", ["🎲 Pick one at random"] + content.OPPORTUNITY_TERRITORIES,
                 help="The single territory all teams will work in.")
+            opp_choice = None if _shared.startswith("🎲") else _shared
         founder_mode_label = q4.radio(
             "Founder cards", ["Same balanced card", "Varied archetypes"],
             help="Balanced = every team gets the same neutral, well-rounded founder card "
-                 "(most equal). Varied = teams get different founder styles for flavor, but "
+                 "(most equal). Varied = teams get different founder styles at random, but "
                  "their money and hours are still forced equal.")
         founder_mode = "balanced" if founder_mode_label == "Same balanced card" else "varied"
 
@@ -1384,17 +1385,27 @@ def team_setup():
 
     st.divider()
     st.write("### ➕ Add a single team manually")
+    # Start the dropdowns on a random territory (preferring one no team in this game has)
+    # and a random founder card, instead of always the first of each.
+    if "_manual_pick" not in st.session_state:
+        _t = logic.shuffled_assignments(1, content.OPPORTUNITY_TERRITORIES,
+                                        avoid=logic._game_territories())[0]
+        _c = logic.shuffled_assignments(1, content.FOUNDER_CARDS)[0]["name"]
+        st.session_state["_manual_pick"] = (content.OPPORTUNITY_TERRITORIES.index(_t),
+                                            [c["name"] for c in content.FOUNDER_CARDS].index(_c))
+    _ti, _ci = st.session_state["_manual_pick"]
     with st.form("create_team", clear_on_submit=True):
         name = st.text_input("Team name", help="A label for the team, e.g. 'Team Kestrel.'")
         c1, c2 = st.columns(2)
         opportunity = c1.selectbox(
-            "Opportunity territory", content.OPPORTUNITY_TERRITORIES,
-            help="The problem area this team will explore. They invent their own products "
+            "Opportunity territory", content.OPPORTUNITY_TERRITORIES, index=_ti,
+            help="Pre-selected at random (preferring a territory no team in this game has). "
+                 "The problem area this team will explore; they invent their own products "
                  "inside it.")
         card_name = c2.selectbox(
-            "Founder card", [c["name"] for c in content.FOUNDER_CARDS],
-            help="The team's fixed capabilities and constraints. Selecting one fills in the "
-                 "default budget and hours below.")
+            "Founder card", [c["name"] for c in content.FOUNDER_CARDS], index=_ci,
+            help="Pre-selected at random. The team's fixed capabilities and constraints. "
+                 "Selecting one fills in the default budget and hours below.")
         card = next(c for c in content.FOUNDER_CARDS if c["name"] == card_name)
         c3, c4, c5, c6 = st.columns(4)
         capital = c3.number_input(
@@ -1417,6 +1428,7 @@ def team_setup():
             b = logic.default_build(db.get_team(new_team["id"]))
             db.update_team(new_team["id"], build_budget=b, founder_hours=b)
             logic.send_welcome(new_team["id"])   # Round-1 welcome + hints in the Inbox
+            st.session_state.pop("_manual_pick", None)    # next team gets a fresh random pick
             st.success(f"Team '{name}' created. Join code: **{code}** — give this to the students.")
             st.rerun()
 

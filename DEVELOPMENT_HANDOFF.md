@@ -1,6 +1,6 @@
 # Venture Foundry — Development Handoff
 
-_Last updated: 2026-12-09 · `main` = Stage 1, review fixes, Stage 2, roster editing, Work Review + summary reports, coaching guidance + navigation (`3566069`). **Student-review fixes (rounds 1–3) are on `dev/student-review-fixes` — NOT merged.**_
+_Last updated: 2026-12-09 · `main` = Stage 1, review fixes, Stage 2, roster editing, Work Review + summary reports, coaching guidance + navigation (`3566069`). **Student-review fixes (rounds 1–3) + random founder/territory assignment are on `dev/student-review-fixes` — NOT merged.**_
 
 Planning documents (Claude Docs, in the "New Venture Foundry" project):
 - *Venture Foundry V2 — Audit and Development Plan* (audit, backlog B1–B20)
@@ -208,9 +208,11 @@ From the student reviewer's document *Review_rounds_1-3.docx*. Overall: "This pa
 | 7 | Audit dropdowns are unclear; students will click through | Two-word labels | Full questions (e.g. "Is the AI assuming things about your case or customer that nobody has confirmed?", "How will YOU check the AI's main claim in the real world (not by asking the AI again)?") with guidance in the help, and plain-language answers. **Stored values unchanged** (display only, via `content.AI_AUDIT_DISPLAY`), so older logs read the same. New rule: a log can't be marked Verified with "No plan yet" as the check | `content.AI_AUDIT_QUESTIONS/AI_AUDIT_DISPLAY`, `_ai_full_log` |
 | 8 | "Venture name and one-line description" | — | Label changed | `views_student._venture_name_section` area (candidate ventures form) |
 
+**Random founder cards and territories (follow-up request, same branch).** Before this, every path assigned by position: Quick setup and roster import gave team 1 territory #1, team 2 #2…, "Varied archetypes" cards likewise, roster "Same for all teams" always used territory #1, and the single-team form started on the first territory and card. Now `logic.shuffled_assignments` assigns at random (system RNG) with **no repeats in a section until every territory has been used**, and territories already held by teams in that game are used last (so adding teams later doesn't duplicate). "Same for all teams" picks one random territory per section (Quick setup's shared-territory list starts with "🎲 Pick one at random"). The single-team form pre-selects a random unused territory and a random card (new pick after each team is created). Equal resources per difficulty are unchanged. Tests: `tests/test_random_assignment.py` (8).
+
 **No schema change.** Rollback = redeploy `3566069`.
 
-**Tests (2026-12-09):** `tests/test_review_feedback.py` (10), one per item (Ctrl+Enter behaviour checked in Chrome, since AppTest can't send key presses). **SQLite 163 passed; Postgres 16 161 passed, 2 skipped.**
+**Tests (2026-12-09):** SQLite 171 passed; Postgres 16 169 passed, 2 skipped. `tests/test_review_feedback.py` (10), one per item (Ctrl+Enter behaviour checked in Chrome, since AppTest can't send key presses).
 
 ## Known limitations / unresolved
 - **Experiment-result writes:** evidence and credit are atomic in one transaction. The follow-on assumption-status refresh is a separate write; it is idempotent and is recomputed on the next evidence or result event if it is ever interrupted.
